@@ -115,11 +115,11 @@ function settings(){
     const btn=(t,sub2,c,deg,y,act)=>{const m=at(label(t,sub2,1.6,.75,c),deg,y);m.act=act;scene.add(m);return m};
     opts={head:at(label('Settings','',2.4,.55,'#fff'),0,1.1),back:btn('Back','To home','#ffcf33',26,.1,()=>{opts.all.forEach(m=>m.visible=false);stop()}),
       vr:btn('VR mode','','#7ff0ff',-26,-1,()=>pick('vr')),hand:btn('Handheld mode','','#8dff9a',0,-1,()=>pick('hand')),key:btn('Keyboard mode','','#ff8fb5',26,-1,()=>pick('key'))};
-    scene.add(opts.head);at(arBtn,-26,.1);opts.mic=btn('Microphone','','#8dff9a',-9,.1,()=>{if(micOn){micStop();paintModes()}else micStart()});opts.sens=btn('Mic voice','','#ffcf33',9,.1,()=>{sens=(sens+1)%3;try{localStorage.setItem('dblvr-sens',sens)}catch(e){}paintModes()});opts.all=[opts.mic,opts.sens,opts.head,opts.back,opts.vr,opts.hand,opts.key,arBtn]}
+    scene.add(opts.head);at(arBtn,-26,.1);opts.hand2=btn('Hand tracking','','#2ee6ff',0,-1.95,()=>{if(handState==='Off'||handState==='Failed')handStart();else{handStop();paintModes()}});opts.mic=btn('Microphone','','#8dff9a',-9,.1,()=>{if(micOn){micStop();paintModes()}else micStart()});opts.sens=btn('Mic voice','','#ffcf33',9,.1,()=>{sens=(sens+1)%3;try{localStorage.setItem('dblvr-sens',sens)}catch(e){}paintModes()});opts.all=[opts.hand2,opts.mic,opts.sens,opts.head,opts.back,opts.vr,opts.hand,opts.key,arBtn]}
   opts.all.forEach(m=>m.visible=true);items.push(...opts.all.filter(m=>m.act));paintModes();
 }
 function pick(m){setMode(m);paintModes()}
-function paintModes(){opts.mic.draw('Microphone',micOn?'On':'Off');opts.sens.draw('Mic voice',SENS[sens][0]);const on=k=>mode===k?'Selected':'';opts.vr.draw('VR mode',on('vr')||'Split screen');opts.hand.draw('Handheld mode',on('hand')||'One screen, tap');opts.key.draw('Keyboard mode',on('key')||'For PC')}
+function paintModes(){opts.hand2.draw('Hand tracking',handState==='Off'?'Off (beta)':handState);opts.mic.draw('Microphone',micOn?'On':'Off');opts.sens.draw('Mic voice',SENS[sens][0]);const on=k=>mode===k?'Selected':'';opts.vr.draw('VR mode',on('vr')||'Split screen');opts.hand.draw('Handheld mode',on('hand')||'One screen, tap');opts.key.draw('Keyboard mode',on('key')||'For PC')}
 const keys=new Set();
 addEventListener('keydown',e=>{if(mode!=='key')return;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault();keys.add(e.key.toLowerCase());
   if(e.repeat)return;if(e.key===' '||e.key==='Enter')choose(0,0);
@@ -333,7 +333,7 @@ const spin=new THREE.Mesh(new THREE.RingGeometry(.17,.22,48,1,0,4.6),flat('#2ee6
 const num=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),flat('#fff'));num.position.z=-2;num.renderOrder=21;
 const nc=document.createElement('canvas');nc.width=nc.height=256;num.material.map=new THREE.CanvasTexture(nc);num.material.map.minFilter=THREE.LinearFilter;
 veil.add(black,spin,num);
-const NOTES={mic:'NOTICE: The microphone could not start. Allow microphone access or open this page in your browser.',glide:'NOTICE: Sky Glider has a moving world that may make you dizzy. If it does, pause or go back to the menu.',beat:'NOTICE: Head Beats has objects that fly towards you. Move gently and stop if you feel dizzy or your neck hurts.',camera:'NOTICE: No camera found. Allow camera access or open this page in your browser.',sensor:'NOTICE: No motion sensor found. Drag the screen to look around.',walk:'NOTICE: Walking Adventures is currently in Beta and you may feel dizzy while using a VR/CB. If you feel dizzy, look behind you and press back to menu.',dodge:'NOTICE: Dodger has fast moving objects that go towards near you. If you feel dizzy, look behind you and press back to menu immediately.'};
+const NOTES={hand:'NOTICE: Hand tracking could not start. It needs the camera, internet and your own website link, such as Vercel.',mic:'NOTICE: The microphone could not start. Allow microphone access or open this page in your browser.',glide:'NOTICE: Sky Glider has a moving world that may make you dizzy. If it does, pause or go back to the menu.',beat:'NOTICE: Head Beats has objects that fly towards you. Move gently and stop if you feel dizzy or your neck hurts.',camera:'NOTICE: No camera found. Allow camera access or open this page in your browser.',sensor:'NOTICE: No motion sensor found. Drag the screen to look around.',walk:'NOTICE: Walking Adventures is currently in Beta and you may feel dizzy while using a VR/CB. If you feel dizzy, look behind you and press back to menu.',dodge:'NOTICE: Dodger has fast moving objects that go towards near you. If you feel dizzy, look behind you and press back to menu immediately.'};
 function panel(w,h,px,py,draw,y){const c=document.createElement('canvas');c.width=px;c.height=py;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),flat('#fff'));m.material.map=new THREE.CanvasTexture(c);m.material.map.minFilter=THREE.LinearFilter;m.position.set(0,y,-2);m.renderOrder=22;m.paint=t=>{draw(c.getContext('2d'),t);m.material.map.needsUpdate=true};veil.add(m);return m}
 const note=panel(1.8,1.1,900,550,(g,t)=>{g.clearRect(0,0,900,550);g.fillStyle='#fff';g.font='500 38px Unbounded,sans-serif';g.textAlign='center';g.textBaseline='top';let line='';const lines=[];t.split(' ').forEach(w=>{if(line&&g.measureText(line+' '+w).width>840){lines.push(line);line=w}else line+=(line?' ':'')+w});lines.push(line);lines.forEach((l,i)=>g.fillText(l,450,20+i*60))},.2);
 const ok=panel(.55,.24,330,144,g=>{g.fillStyle='#ffcf33';g.fillRect(0,0,330,144);g.fillStyle='#17104a';g.font='800 70px Unbounded,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('OK',165,76)},-.6);ok.ms=1500;ok.act=()=>{if(busy.sensor){busy=null;veil.visible=false}else transition()};
@@ -399,7 +399,7 @@ function frame(t){
     if(z.squish){const k=(performance.now()-z.squish)/600,s=Math.min(k*4,1);z.scale.set((1+s)*z.size,(1-s*.85)*z.size,(1+s)*z.size);z.position.y=-2.35+1.15*z.size-s*z.size;
       if(k>=1){z.squish=0;dress(z);if(target===z)target=null}return}
     z.lookAt(cam.position.x,z.position.y,cam.position.z);z.translateZ(dt*.5);z.rotateZ(Math.sin(t/250+i)*.08);if(Math.hypot(z.position.x-cam.position.x,z.position.z-cam.position.z)<2.2){hug(z)}});
-  updateMic(dt);updateMini(dt);animate(t,dt);home(t);placePause();fill.material.color.setHSL((t/1400)%1,1,.55);turnKeys(Math.min(dt||0,.05)||.016);
+  updateMic(dt);updateHand(t);updateMini(dt);animate(t,dt);home(t);placePause();fill.material.color.setHSL((t/1400)%1,1,.55);turnKeys(Math.min(dt||0,.05)||.016);
   const sw=Math.min((performance.now()-swing)/300,1);held.rotation.set(-Math.sin(sw*Math.PI)*1.3,0,.25);
   for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.life-=.02;b.v.y-=b.fall===undefined?.12:b.fall;b.position.addScaledVector(b.v,.02);b.rotation.x+=.2;if(b.life<=0){scene.remove(b);b.geometry.dispose();b.material.dispose();bits.splice(i,1)}}
   if(m!==target){target=m;since=t;done=false;if(m)beep(440,.08)}
@@ -549,7 +549,7 @@ function updateBeat(dt){
   hud.position.set(0,2.1,-5);if(track)songStep(dt);else tick+=dt;
   if(tick>.55){tick-=.55;beatN++;beep(beatN%2?90:130,.14,.35);hiss(.04,6000,.25);if(beatN%2===0)beatBlock()}
   mg.children.slice().forEach(g=>{if(!g.note)return;g.position.z+=dt*6;
-    if(Math.hypot(g.position.x-cam.position.x,g.position.y-cam.position.y)<.75&&g.position.z>-.7&&g.position.z<.3){
+    if(g.handHit||Math.hypot(g.position.x-cam.position.x,g.position.y-cam.position.y)<.75&&g.position.z>-.7&&g.position.z<.3){
       points+=1;streak++;mg.remove(g);beep([523,587,659,784,880][streak%5],.2,.25);combo();fling(g.position,14,()=>new THREE.BoxGeometry(.12,.12,.12),[g.color,'#fff'],6,.1);hud.draw('Score: '+points,'Streak: '+streak)}
     else if(g.position.z>.6){streak=0;streakN=0;mg.remove(g);hud.draw('Score: '+points,'Missed one, keep going!')}});
 }
@@ -637,6 +637,38 @@ function updateMic(dt){
 }
 addEventListener('pointerdown',()=>{if(mini==='dragon'&&mode!=='vr')holding=true});addEventListener('pointerup',()=>holding=false);
 addEventListener('keydown',e=>{if(e.key===' '&&mini==='dragon')holding=true});addEventListener('keyup',e=>{if(e.key===' ')holding=false});
+let handState='Off',landmarker=null,handStream=null,handAt=0,pinched=false,handPts=[],touchAt=0;
+const handVid=document.createElement('video');handVid.muted=true;handVid.playsInline=true;
+const dotsHand=new THREE.Group();cam.add(dotsHand);
+for(let i=0;i<21;i++){const m=new THREE.Mesh(new THREE.SphereGeometry([4,8,12,16,20].includes(i)?.016:.01,8,6),new THREE.MeshBasicMaterial({color:'#2ee6ff',transparent:true,depthTest:false}));m.renderOrder=29;m.visible=false;dotsHand.add(m)}
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+async function handStart(){
+  handState='Loading...';paintModes();
+  try{if(!landmarker){const v=await import(MP+'/vision_bundle.mjs'),files=await v.FilesetResolver.forVisionTasks(MP+'/wasm');
+      landmarker=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1})}
+    if(handState!=='Loading...')return;
+    handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}}});handVid.srcObject=handStream;await handVid.play();handState='On'}
+  catch(e){handStop();handState='Failed';transition('hand');busy.sensor=true}
+  paintModes();
+}
+function handStop(){if(handStream)handStream.getTracks().forEach(t=>t.stop());handStream=null;handState='Off';handPts=[];dotsHand.children.forEach(m=>m.visible=false)}
+function updateHand(t){
+  if(handState!=='On'||t-handAt<66)return;handAt=t;
+  const src=stream&&$('l').readyState>1?$('l'):handVid;if(src.readyState<2)return;
+  let lm;try{lm=landmarker.detectForVideo(src,performance.now()).landmarks[0]}catch(e){return}
+  if(!lm){handPts=[];dotsHand.children.forEach(m=>m.visible=false);pinched=false;return}
+  const asp=(mode==='vr'?innerWidth/2:innerWidth)/innerHeight,th=Math.tan(cam.fov*Math.PI/360);
+  handPts=lm.map(q=>[(q.x-.5)*1.6,(.5-q.y)*1.6]);
+  dotsHand.children.forEach((m,i)=>{m.visible=true;m.position.set(handPts[i][0]*th*asp,handPts[i][1]*th,-1)});
+  const gap=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y),pinch=gap(4,8)<gap(0,9)*(pinched?.5:.32);
+  const [x,y]=handPts[8];
+  if(pinch&&!pinched)choose(x,y);
+  pinched=pinch;dotsHand.children.forEach(m=>m.material.color.set(pinch?'#ffcf33':'#2ee6ff'));
+  if(busy)return;cam.updateMatrixWorld();
+  if(mini==='beat')mg.children.forEach(g=>{if(!g.note||g.position.z<-3.5)return;const q=g.position.clone().project(cam);if(handPts.some(h=>Math.hypot((h[0]-q.x)*asp,h[1]-q.y)<.22))g.handHit=true});
+  else if(t-touchAt>600){ray.setFromCamera(new THREE.Vector2(x,y),cam);let m=(ray.intersectObjects(items.filter(o=>o.visible),true)[0]||{}).object;while(m&&!m.act)m=m.parent;
+    if(m&&(m.critter||m.gem||zombies.includes(m))){touchAt=t;m.act()}}
+}
 function startMini(kind){
   transition(kind==='duck'||kind==='candy'?'walk':kind);mini=kind;points=0;lives=3;clock=0;menu.forEach(m=>m.visible=false);items.length=0;grid.visible=false;balls.forEach(b=>b.visible=false);['l','r'].forEach(id=>$(id).style.display='none');
   if(!town.children.length)makeTown();town.visible=false;if(!meadow.children.length){makeMeadow();makeSpace()}meadow.visible=kind==='hunt';space.visible=!meadow.visible;
