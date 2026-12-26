@@ -683,17 +683,20 @@ let worker=null,waiting=false;
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 function startWorker(){return new Promise((res,rej)=>{
   const code=`self.exports={};importScripts('${MP}/vision_bundle.cjs');let lm;
-  (async()=>{try{const v=self.exports,files=await v.FilesetResolver.forVisionTasks('${MP}/wasm');lm=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'${MODEL}',delegate:'GPU'},runningMode:'VIDEO',numHands:1});postMessage('ready')}catch(e){postMessage('fail')}})();
+  (async()=>{try{const v=self.exports,files=await v.FilesetResolver.forVisionTasks('${MP}/wasm');const make=d=>v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'${MODEL}',delegate:d},runningMode:'VIDEO',numHands:1});try{lm=await make('GPU')}catch(g){lm=await make('CPU')}postMessage('ready')}catch(e){postMessage('fail')}})();
   onmessage=e=>{let found=[];try{found=lm.detectForVideo(e.data.img,e.data.at).landmarks}catch(x){}e.data.img.close();postMessage({found})};`;
   const w=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'}))),giveUp=()=>{clearTimeout(timer);w.terminate();rej()},timer=setTimeout(giveUp,20000);
   w.onerror=giveUp;w.onmessage=e=>{if(e.data==='ready'){clearTimeout(timer);w.onerror=null;w.onmessage=m=>{waiting=false;if(handState==='On')useHands(m.data.found,performance.now())};res(w)}else if(e.data==='fail')giveUp()}})}
 async function handStart(){
   handState='Loading...';paintModes();
-  try{if(!worker&&!landmarker){try{worker=await startWorker()}catch(e){const v=await import(MP+'/vision_bundle.mjs'),files=await v.FilesetResolver.forVisionTasks(MP+'/wasm');
-      landmarker=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:1})}}
+  let step='loading the tracker';
+  try{if(!worker&&!landmarker){try{worker=await startWorker()}catch(e){const v=await import(MP+'/vision_bundle.mjs'),files=await v.FilesetResolver.forVisionTasks(MP+'/wasm'),
+      make=d=>v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',numHands:1});
+      try{landmarker=await make('GPU')}catch(g){landmarker=await make('CPU')}}}
+    step='opening the camera';
     if(handState!=='Loading...')return;
     handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:256},height:{ideal:192}}});handVid.srcObject=handStream;await handVid.play();handState='On';waiting=false;ren.setPixelRatio(.8);fit()}
-  catch(e){handStop();handState='Failed';transition('hand');busy.sensor=true}
+  catch(e){handStop();handState='Failed';NOTES.hand='NOTICE: Finger tracking failed while '+step+'. '+((e&&(e.name+': '+e.message))||e||'Unknown error').toString().slice(0,110);transition('hand');busy.sensor=true}
   paintModes();
 }
 function lose(h){h.seen=false;h.target=null;h.lostAt=0;unpress(h);if(h.near&&!h.near.held)h.near.material.emissive.set(0);h.near=null;h.closed=false;h.group.visible=false;h.pts=[];h.pinched=false;release(h)}
