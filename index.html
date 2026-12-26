@@ -642,7 +642,7 @@ let handState='Off',landmarker=null,handStream=null,handAt=0,handCost=0,touchAt=
 const handVid=document.createElement('video');handVid.muted=true;handVid.playsInline=true;
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const UP=new THREE.Vector3(0,1,0),dir=new THREE.Vector3();
-const RAD=[.05,.038,.032,.027,.022,.034,.029,.025,.021,.035,.03,.026,.022,.033,.028,.024,.02,.03,.025,.021,.018];
+const RAD=[.07,.05,.047,.044,.043,.05,.046,.044,.043,.052,.047,.045,.044,.05,.046,.044,.043,.047,.043,.041,.04];
 const PALM=[0,1,5, 0,5,9, 0,9,13, 0,13,17, 1,2,5];
 function makeHand(color){
   const h={group:new THREE.Group(),joints:[],bones:[],aim:[],pts:[],pinched:false,color,at:[0,0],size:.1,held:null,skin:new THREE.MeshPhongMaterial({color,shininess:12,transparent:true,side:THREE.DoubleSide})};
@@ -652,7 +652,7 @@ function makeHand(color){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(PALM.length*3),3));h.palm=new THREE.Mesh(g,h.skin);h.palm.renderOrder=29;h.palm.frustumCulled=false;h.group.add(h.palm);
   return h;
 }
-const HANDS=[makeHand('#f0b48c'),makeHand('#e8a77e')];
+const HANDS=[makeHand('#35c3ff'),makeHand('#ff8fb5')];
 function drawHand(dt){
   const k=Math.min(1,dt*14);
   HANDS.forEach(h=>{if(!h.group.visible)return;h.joints.forEach((m,i)=>m.position.lerp(h.aim[i],k));
@@ -666,16 +666,16 @@ let worker=null,waiting=false;
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 function startWorker(){return new Promise((res,rej)=>{
   const code=`self.exports={};importScripts('${MP}/vision_bundle.cjs');let lm;
-  (async()=>{try{const v=self.exports,files=await v.FilesetResolver.forVisionTasks('${MP}/wasm');lm=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'${MODEL}',delegate:'GPU'},runningMode:'VIDEO',numHands:2});postMessage('ready')}catch(e){postMessage('fail')}})();
+  (async()=>{try{const v=self.exports,files=await v.FilesetResolver.forVisionTasks('${MP}/wasm');lm=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'${MODEL}',delegate:'GPU'},runningMode:'VIDEO',numHands:1});postMessage('ready')}catch(e){postMessage('fail')}})();
   onmessage=e=>{let found=[];try{found=lm.detectForVideo(e.data.img,e.data.at).landmarks}catch(x){}e.data.img.close();postMessage({found})};`;
   const w=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'}))),giveUp=()=>{clearTimeout(timer);w.terminate();rej()},timer=setTimeout(giveUp,20000);
   w.onerror=giveUp;w.onmessage=e=>{if(e.data==='ready'){clearTimeout(timer);w.onerror=null;w.onmessage=m=>{waiting=false;if(handState==='On')useHands(m.data.found,performance.now())};res(w)}else if(e.data==='fail')giveUp()}})}
 async function handStart(){
   handState='Loading...';paintModes();
   try{if(!worker&&!landmarker){try{worker=await startWorker()}catch(e){const v=await import(MP+'/vision_bundle.mjs'),files=await v.FilesetResolver.forVisionTasks(MP+'/wasm');
-      landmarker=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:2})}}
+      landmarker=await v.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:1})}}
     if(handState!=='Loading...')return;
-    handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:320},height:{ideal:240}}});handVid.srcObject=handStream;await handVid.play();handState='On';waiting=false;ren.setPixelRatio(1);fit()}
+    handStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:256},height:{ideal:192}}});handVid.srcObject=handStream;await handVid.play();handState='On';waiting=false;ren.setPixelRatio(.8);fit()}
   catch(e){handStop();handState='Failed';transition('hand');busy.sensor=true}
   paintModes();
 }
