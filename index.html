@@ -275,16 +275,20 @@ function findBeats(data,rate){
   return out;
 }
 async function loadSong(){
-  track=null;const file=songs[songIndex];if(!file)return;
+  track=null;const level=curLevel();if(level)return loadLevel(level);
+  const file=songs[songIndex];if(!file)return;
   try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();const me={t:-3.5,i:0,buf:null,src:null,beats:[],name:file.name.replace(/\.[^.]+$/,'')};track=me;
     const buf=await audio.decodeAudioData(await file.arrayBuffer());me.beats=findBeats(buf.getChannelData(0),buf.sampleRate);me.buf=buf}
   catch(e){track=null;hud.draw('Could not play that file','Using the built-in beat')}
 }
 function stopSong(){if(track&&track.src)try{track.src.stop()}catch(e){}track=null;if(audio&&audio.state==='suspended')audio.resume()}
 function songStep(dt){
-  const k=track;if(!k.buf)return;k.t+=dt;
-  if(!k.src&&k.t>=0){k.src=audio.createBufferSource();k.src.buffer=k.buf;const vol=audio.createGain();vol.gain.value=VOL[volume][1];k.src.connect(vol).connect(audio.destination);k.src.start();hud.draw('Now playing',k.name)}
-  while(k.i<k.beats.length&&k.beats[k.i]-3<=k.t){beatN+=2;beatBlock();k.i++}
+  const k=track;if(!k.buf)return;
+  // a level follows the audio clock, so blocks stay on the beat even if frames drop
+  if(k.notes&&k.src)k.t=audio.currentTime-k.at-lag();else k.t+=dt;
+  if(!k.src&&k.t>=0){k.src=audio.createBufferSource();k.src.buffer=k.buf;const vol=audio.createGain();vol.gain.value=VOL[volume][1];k.src.connect(vol).connect(audio.destination);k.src.start();k.at=audio.currentTime;hud.draw('Now playing',k.name)}
+  if(k.notes)while(k.i<k.notes.length&&k.notes[k.i].t-LEAD<=k.t){const n=k.notes[k.i++];beatN+=2;const g=beatBlock();g.position.set(PADX[n.x],PADY[n.y],-18);g.at=n.t}
+  else while(k.i<k.beats.length&&k.beats[k.i]-3<=k.t){beatN+=2;beatBlock();k.i++}
   if(k.t>k.buf.duration+1){hud.draw('Song complete! Score: '+points,'Playing again');k.src=null;k.i=0;k.t=-3.5}
 }
 function addCovers(){menu.forEach(m=>{const art=COVERS[m.title];if(!art)return;const img=new Image();img.onload=()=>{
@@ -644,7 +648,7 @@ function beatBlock(){const c=pal[beatN%4<2?0:1],g=new THREE.Group();
   g.add(new THREE.Mesh(new THREE.BoxGeometry(.66,.66,.66),new THREE.MeshBasicMaterial({color:'#000000'})));
   [-.335,.335].forEach(a=>[-.335,.335].forEach(b=>{neon(g,.71,.04,.04,c,0,a,b);neon(g,.04,.71,.04,c,a,0,b);neon(g,.04,.04,.71,c,a,b,0)}));
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),new THREE.MeshBasicMaterial(bloom('box',c,1)));halo.position.z=.36;g.add(halo);
-  g.note=true;g.color=c;g.born=0;g.scale.setScalar(.01);g.position.set([-1.1,0,1.1,0][(beatN>>1)%4],[0,.5,0,-.5][(beatN>>1)%4],-18);mg.add(g);pulse=1}
+  g.note=true;g.color=c;g.born=0;g.scale.setScalar(.01);g.position.set([-1.1,0,1.1,0][(beatN>>1)%4],[0,.5,0,-.5][(beatN>>1)%4],-18);mg.add(g);pulse=1;return g}
 function smash(g){
   [-1,1].forEach(side=>{const h=new THREE.Mesh(soft(.3,.66,.66),new THREE.MeshBasicMaterial({color:g.color}));h.position.copy(g.position);h.position.x+=side*.18;h.v=new THREE.Vector3(side*5,1.5,1);h.fall=.12;h.life=.8;scene.add(h);bits.push(h)});
   const r=new THREE.Mesh(new THREE.RingGeometry(.4,.48,48),glow(g.color,.9));r.position.copy(g.position);r.position.z=-1.6;scene.add(r);rings.push(r)}
@@ -660,7 +664,7 @@ function updateBeat(dt){
   cam.position.set(Math.max(-1.6,Math.min(1.6,f.x*3.5)),Math.max(-1,Math.min(1,f.y*3)),0);cam.updateMatrixWorld();
   hud.position.set(0,2.1,-5);if(track)songStep(dt);else tick+=dt;
   if(tick>.55){tick-=.55;beatN++;beep(beatN%2?90:130,.14,.35);hiss(.04,6000,.25);if(beatN%2===0)beatBlock()}
-  mg.children.slice().forEach(g=>{if(!g.note)return;g.position.z+=dt*6;g.born=Math.min(1,g.born+dt*3);g.scale.setScalar(g.born*(1+pulse*.08));g.rotation.z=Math.sin(g.position.z*.6)*.12;
+  mg.children.slice().forEach(g=>{if(!g.note)return;if(g.at!==undefined&&track)g.position.z=HIT_Z+(track.t-g.at)*6;else g.position.z+=dt*6;g.born=Math.min(1,g.born+dt*3);g.scale.setScalar(g.born*(1+pulse*.08));g.rotation.z=Math.sin(g.position.z*.6)*.12;
     if(g.handHit||Math.hypot(g.position.x-cam.position.x,g.position.y-cam.position.y)<.75&&g.position.z>-.7&&g.position.z<.3){
       points+=1;streak++;mg.remove(g);beep([523,587,659,784,880][streak%5],.2,.25);combo();smash(g);fling(g.position,14,()=>new THREE.BoxGeometry(.09,.09,.09),[g.color,'#fff'],6,.1);hud.draw('Score: '+points,'Streak: '+streak)}
     else if(g.position.z>.6){streak=0;streakN=0;mg.remove(g);hud.draw('Score: '+points,'Missed one, keep going!')}});
@@ -903,14 +907,105 @@ function beatMenu(page){
   if(!beatUI){const at=(m,deg,y)=>{const a=deg*Math.PI/180;m.position.set(Math.sin(a)*4,y,-Math.cos(a)*4);m.lookAt(0,y,0);scene.add(m);return m},btn=(t,c,deg,act)=>{const m=at(label(t,'',1.55,.62,c),deg,-.75);m.act=act;return m};
     beatUI={logo:at(beatLogo(),0,.75),play:btn('\u25b6 Play','#8dff9a',0,()=>{hideBeat();startMini('beat')}),audio:btn('\u266a Audio','#2ee6ff',-27,()=>beatMenu('audio')),exit:btn('Exit','#ff3d9a',27,()=>{hideBeat();stop()}),
       song:btn('Song','#2ee6ff',-27,()=>{songIndex=songIndex+1>=songs.length?-1:songIndex+1;paintBeat()}),add:btn('Add MP3s','#ffcf33',0,()=>pickSongs()),vol:btn('Volume','#8dff9a',27,()=>{volume=(volume+1)%3;paintBeat()}),back:at(label('Back','',1.2,.45,'#fff'),0,-1.55)};
-    beatUI.back.act=()=>beatMenu()}
-  hideBeat();const show=page==='audio'?['logo','song','add','vol','back']:['logo','play','audio','exit'];
+    beatUI.back.act=()=>beatMenu();
+    beatUI.level=at(label('Level','',1.55,.62,'#ffcf33'),-14,-1.55);beatUI.level.act=()=>{const l=getLevels(),i=l.findIndex(q=>q.id===levelId);levelId=i+1<l.length?l[i+1].id:0;paintBeat()};
+    beatUI.build=at(label('Build level','',1.55,.62,'#ff3d9a'),14,-1.55);beatUI.build.act=openBuilder;beatUI.build.ms=1500}
+  hideBeat();const show=page==='audio'?['logo','song','add','vol','back']:['logo','play','audio','exit','level','build'];
   show.forEach(k=>{beatUI[k].visible=true;if(beatUI[k].act)items.push(beatUI[k])});paintBeat();
 }
 function hideBeat(){if(beatUI)Object.values(beatUI).forEach(m=>m.visible=false);items.length=0}
-function paintBeat(){if(!beatUI)return;const name=songIndex<0||!songs[songIndex]?'Built-in beat':songs[songIndex].name.replace(/\.[^.]+$/,'').slice(0,22);
+function paintBeat(){if(!beatUI)return;const lv=curLevel();beatUI.level.draw('Level',lv?lv.name:'Off (auto blocks)');beatUI.build.draw('Build level','Phone out of headset');const name=songIndex<0||!songs[songIndex]?'Built-in beat':songs[songIndex].name.replace(/\.[^.]+$/,'').slice(0,22);
   beatUI.song.draw('Song',name);beatUI.add.draw('Add MP3s',mode==='vr'?'Look here, tap screen':songs.length+' added');beatUI.vol.draw('Volume',VOL[volume][0])}
 function pickSongs(){document.getElementById('song').click()}
+
+// ---- Head Beats level builder ----
+// a tap time is when the block REACHES you: it is smashed at z=HIT_Z, so it leaves z=-18 LEAD seconds earlier
+const HIT_Z=-.7,LEAD=(HIT_Z+18)/6,PADX=[-1.1,0,1.1],PADY=[.5,0,-.5],songCache={};
+let levelId=0;
+const getLevels=()=>{try{return JSON.parse(localStorage.getItem(saveKey('dblvr-levels')))||[]}catch(e){return []}};
+const putLevels=l=>{try{localStorage.setItem(saveKey('dblvr-levels'),JSON.stringify(l));return true}catch(e){return false}};
+const curLevel=()=>getLevels().find(l=>l.id===levelId);
+// the MP3 is kept with the level (IndexedDB), so it still plays after a reload
+function songDB(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('dblvr-songs',1);o.onupgradeneeded=()=>o.result.createObjectStore('songs');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const db=o.result,tx=db.transaction('songs',mode),r=fn(tx.objectStore('songs'));tx.oncomplete=()=>{db.close();res(r.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}}})}
+function needAudio(){if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();return audio}
+const lag=()=>audio.outputLatency||0;
+function builtInBeat(){const rate=audio.sampleRate,buf=audio.createBuffer(1,rate*60,rate),d=buf.getChannelData(0);
+  for(let n=0;n*.55<59.5;n++){const from=Math.floor(n*.55*rate),f=n%2?130:90;for(let i=0;i<rate*.14;i++)d[from+i]=Math.sin(2*Math.PI*f*i/rate)*.5*(1-i/(rate*.14))+(i<rate*.04?(Math.random()*2-1)*.15*(1-i/(rate*.04)):0)}
+  return buf}
+async function levelBuffer(level,file){needAudio();if(level.builtIn)return builtInBeat();
+  const blob=file||songCache[level.id]||await songDB('readonly',st=>st.get(level.id));
+  if(!blob)throw new Error('song missing');return audio.decodeAudioData(await blob.arrayBuffer())}
+async function loadLevel(level){const me={t:-3.5,i:0,buf:null,src:null,name:level.name,notes:level.notes};track=me;
+  try{me.buf=await levelBuffer(level)}catch(e){if(track===me){track=null;hud.draw('Level song missing','Using the built-in beat')}}}
+
+function openBuilder(){
+  if(formOpen)return;formOpen=true;
+  let src=null,raf=0,closed=false;
+  const box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:5;background:#0b0624;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto;text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none';
+  ['pointerdown','pointerup','keydown','keyup'].forEach(t=>box.addEventListener(t,e=>e.stopPropagation()));document.body.appendChild(box);
+  const el=(tag,text,css,parent=box)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(css)n.style.cssText=css;parent.appendChild(n);return n};
+  const button=(text,fn,quiet,parent)=>{const b=el('button',text,'',parent);if(quiet)b.className='q';b.onclick=fn;return b};
+  const row=()=>el('div','','display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center');
+  const hush=()=>{cancelAnimationFrame(raf);if(src){src.onended=null;try{src.stop()}catch(e){}src=null}};
+  const close=()=>{closed=true;hush();formOpen=false;box.remove();paintBeat()};
+
+  function home(msg){
+    hush();box.innerHTML='';
+    el('p','Level builder (take your phone out of the headset)','font-size:1rem');
+    if(msg)el('p',msg,'align-self:center;color:#ffcf33');
+    const pick=el('label','Choose an MP3 for a new level: ','font-size:.8rem');
+    const input=el('input','','',pick);input.type='file';input.accept='audio/*';
+    input.onchange=()=>{const file=input.files[0];if(file)prepare({name:file.name.replace(/\.[^.]+$/,'').slice(0,22)},file)};
+    button('Use the built-in beat',()=>prepare({name:'My beat '+(getLevels().length+1),builtIn:true}),false,row());
+    getLevels().forEach(l=>{const r=row();el('span',l.name+' ('+l.notes.length+' blocks)','font-size:.8rem',r);
+      let sure=false;const del=button('Delete',()=>{if(!sure){sure=true;del.textContent='Tap again to delete';return}
+        putLevels(getLevels().filter(q=>q.id!==l.id));delete songCache[l.id];songDB('readwrite',st=>st.delete(l.id)).catch(()=>{});if(levelId===l.id)levelId=0;home()},true,r)});
+    button('Close',close,true,row());
+  }
+
+  async function prepare(level,file){
+    box.innerHTML='';el('p','Loading the song…','margin:auto');
+    level.id=Date.now();let buf;
+    try{buf=await levelBuffer(level,file)}catch(e){if(!closed)home('Could not play that file. Try another one.');return}
+    if(closed)return;
+    box.innerHTML='';
+    el('p','Tap a square at the exact moment a block should reach you. Where you tap is where it comes from.','margin:auto;align-self:center');
+    const r=row();button('Start recording',()=>record(level,file,buf),false,r);button('Back',()=>home(),true,r);el('div','','margin-bottom:auto');
+  }
+
+  function record(level,file,buf){
+    hush();box.innerHTML='';audio.resume();
+    const notes=[],bar=row(),info=el('span','','font-size:.9rem;min-width:13em',bar);
+    button('Undo',()=>{notes.pop();show()},true,bar);button('Finish',()=>review(level,file,buf,notes),false,bar);
+    const pad=el('div','','flex:1;min-height:200px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;touch-action:none');
+    const start=audio.currentTime+3;
+    const now=()=>audio.currentTime-start-lag();
+    const show=()=>{const t=now();info.textContent=t<0?'Get ready: '+Math.min(3,Math.ceil(-t)):Math.floor(t)+' / '+Math.floor(buf.duration)+' s, '+notes.length+' blocks'};
+    for(let i=0;i<9;i++){const col=i%3===0?'#ff3d9a':i%3===2?'#2ee6ff':'#ffcf33';
+      const cell=el('div','','border:3px solid '+col+';border-radius:14px',pad);
+      cell.onpointerdown=e=>{e.preventDefault();const t=now();if(t<0||(notes.length&&t-notes[notes.length-1].t<.2))return;
+        notes.push({t:Math.round(t*1000)/1000,x:i%3,y:i/3|0});cell.style.background=col;setTimeout(()=>cell.style.background='',140);show()}}
+    src=audio.createBufferSource();src.buffer=buf;src.connect(audio.destination);src.start(start);
+    src.onended=()=>review(level,file,buf,notes);
+    const tickShow=()=>{show();raf=requestAnimationFrame(tickShow)};tickShow();
+  }
+
+  function review(level,file,buf,notes){
+    hush();box.innerHTML='';
+    el('p',notes.length?'You placed '+notes.length+' blocks.':'No blocks yet. Record again and tap the squares.','margin:auto;align-self:center');
+    const r=row();
+    if(notes.length)button('Save level',async()=>{
+      level.notes=notes;
+      if(!putLevels(getLevels().concat([level]))){el('p','Could not save: this phone’s storage is full.','color:#ffcf33');return}
+      let kept=true;
+      if(file){songCache[level.id]=file;try{await songDB('readwrite',st=>st.put(file,level.id))}catch(e){kept=false}}
+      levelId=level.id;
+      home('Saved. Close this, put your phone back in the headset and press Play.'+(kept?'':' The song could not be stored, so this level needs rebuilding after a reload.'))},false,r);
+    button('Record again',()=>record(level,file,buf),false,r);button('Discard',()=>home(),true,r);el('div','','margin-bottom:auto');
+  }
+  home();
+}
 // a file window only opens from a real tap, so VR uses the screen tap
 addEventListener('pointerup',()=>{if(mode==='vr'&&beatUI&&beatUI.add.visible&&target===beatUI.add)pickSongs()});
 const STORE=['Zombie Bonk','Treasure Hunt','Drummer!','Fruit Catch','Super Goalie'],SHOWN={'Fruit Catch':'Fruit Catch','Super Goalie':'Super Goalie','Drummer!':'Drummer!','Zombie Bonk':'ZONK!','Treasure Hunt':'Treasure Hunt'};let installed=[],shopUI=null;
