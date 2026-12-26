@@ -115,11 +115,11 @@ function settings(){
     const btn=(t,sub2,c,deg,y,act)=>{const m=at(label(t,sub2,1.6,.75,c),deg,y);m.act=act;scene.add(m);return m};
     opts={head:at(label('Settings','',2.4,.55,'#fff'),0,1.1),back:btn('Back','To home','#ffcf33',26,.1,()=>{opts.all.forEach(m=>m.visible=false);stop()}),
       vr:btn('VR mode','','#7ff0ff',-26,-1,()=>pick('vr')),hand:btn('Handheld mode','','#8dff9a',0,-1,()=>pick('hand')),key:btn('Keyboard mode','','#ff8fb5',26,-1,()=>pick('key'))};
-    scene.add(opts.head);at(arBtn,-26,.1);opts.hand2=btn('Hand tracking','','#2ee6ff',0,-1.95,()=>{if(handState==='Off'||handState==='Failed')handStart();else{handStop();paintModes()}});opts.mic=btn('Microphone','','#8dff9a',-9,.1,()=>{if(micOn){micStop();paintModes()}else micStart()});opts.sens=btn('Mic voice','','#ffcf33',9,.1,()=>{sens=(sens+1)%3;try{localStorage.setItem('dblvr-sens',sens)}catch(e){}paintModes()});opts.all=[opts.hand2,opts.mic,opts.sens,opts.head,opts.back,opts.vr,opts.hand,opts.key,arBtn]}
+    scene.add(opts.head);at(arBtn,-26,.1);opts.voice=btn('Walk v2','','#8dff9a',-26,-1.95,()=>{if(voice)voiceStop();else voiceStart();paintModes()});opts.hand2=btn('Hand tracking','','#2ee6ff',0,-1.95,()=>{if(handState==='Off'||handState==='Failed')handStart();else{handStop();paintModes()}});opts.mic=btn('Microphone','','#8dff9a',-9,.1,()=>{if(micOn){micStop();paintModes()}else micStart()});opts.sens=btn('Mic voice','','#ffcf33',9,.1,()=>{sens=(sens+1)%3;try{localStorage.setItem('dblvr-sens',sens)}catch(e){}paintModes()});opts.clap=btn('Optimized Walk v2','','#8dff9a',26,-1.95,async()=>{if(clap)micStop();else{await micStart();clap=micOn}paintModes()});opts.all=[opts.clap,opts.voice,opts.hand2,opts.mic,opts.sens,opts.head,opts.back,opts.vr,opts.hand,opts.key,arBtn]}
   opts.all.forEach(m=>m.visible=true);items.push(...opts.all.filter(m=>m.act));paintModes();
 }
 function pick(m){setMode(m);paintModes()}
-function paintModes(){opts.hand2.draw('Hand tracking',handState==='Off'?'Off (beta)':handState);opts.mic.draw('Microphone',micOn?'On':'Off');opts.sens.draw('Mic voice',SENS[sens][0]);const on=k=>mode===k?'Selected':'';opts.vr.draw('VR mode',on('vr')||'Split screen');opts.hand.draw('Handheld mode',on('hand')||'One screen, tap');opts.key.draw('Keyboard mode',on('key')||'For PC')}
+function paintModes(){opts.clap.draw('Optimized Walk v2',clap?'Any sound: walk / stop':'Off');opts.voice.draw('Walk v2',voice?'Say Go / Stop':'Off');opts.hand2.draw('Finger pointing',handState==='Off'?'Off (beta)':handState);opts.mic.draw('Microphone',micOn?'On':'Off');opts.sens.draw('Mic voice',SENS[sens][0]);const on=k=>mode===k?'Selected':'';opts.vr.draw('VR mode',on('vr')||'Split screen');opts.hand.draw('Handheld mode',on('hand')||'One screen, tap');opts.key.draw('Keyboard mode',on('key')||'For PC')}
 const keys=new Set();
 addEventListener('keydown',e=>{if(mode!=='key')return;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault();keys.add(e.key.toLowerCase());
   if(e.repeat)return;if(e.key===' '||e.key==='Enter')choose(0,0);
@@ -334,7 +334,7 @@ const spin=new THREE.Mesh(new THREE.RingGeometry(.17,.22,48,1,0,4.6),flat('#2ee6
 const num=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),flat('#fff'));num.position.z=-2;num.renderOrder=21;
 const nc=document.createElement('canvas');nc.width=nc.height=256;num.material.map=new THREE.CanvasTexture(nc);num.material.map.minFilter=THREE.LinearFilter;
 veil.add(black,spin,num);
-const NOTES={hand:'NOTICE: Hand tracking could not start. It needs the camera, internet and your own website link, such as Vercel.',mic:'NOTICE: The microphone could not start. Allow microphone access or open this page in your browser.',glide:'NOTICE: Sky Glider has a moving world that may make you dizzy. If it does, pause or go back to the menu.',beat:'NOTICE: Head Beats has objects that fly towards you. Move gently and stop if you feel dizzy or your neck hurts.',camera:'NOTICE: No camera found. Allow camera access or open this page in your browser.',sensor:'NOTICE: No motion sensor found. Drag the screen to look around.',walk:'NOTICE: Walking Adventures is currently in Beta and you may feel dizzy while using a VR/CB. If you feel dizzy, look behind you and press back to menu.',dodge:'NOTICE: Dodger has fast moving objects that go towards near you. If you feel dizzy, look behind you and press back to menu immediately.'};
+const NOTES={voice:'NOTICE: Voice walking could not start. Try Chrome, allow the microphone and check your internet.',hand:'NOTICE: Hand tracking could not start. It needs the camera, internet and your own website link, such as Vercel.',mic:'NOTICE: The microphone could not start. Allow microphone access or open this page in your browser.',glide:'NOTICE: Sky Glider has a moving world that may make you dizzy. If it does, pause or go back to the menu.',beat:'NOTICE: Head Beats has objects that fly towards you. Move gently and stop if you feel dizzy or your neck hurts.',camera:'NOTICE: No camera found. Allow camera access or open this page in your browser.',sensor:'NOTICE: No motion sensor found. Drag the screen to look around.',walk:'NOTICE: Walking Adventures is currently in Beta and you may feel dizzy while using a VR/CB. If you feel dizzy, look behind you and press back to menu.',dodge:'NOTICE: Dodger has fast moving objects that go towards near you. If you feel dizzy, look behind you and press back to menu immediately.'};
 function panel(w,h,px,py,draw,y){const c=document.createElement('canvas');c.width=px;c.height=py;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),flat('#fff'));m.material.map=new THREE.CanvasTexture(c);m.material.map.minFilter=THREE.LinearFilter;m.position.set(0,y,-2);m.renderOrder=22;m.paint=t=>{draw(c.getContext('2d'),t);m.material.map.needsUpdate=true};veil.add(m);return m}
 const note=panel(1.8,1.1,900,550,(g,t)=>{g.clearRect(0,0,900,550);g.fillStyle='#fff';g.font='500 38px Unbounded,sans-serif';g.textAlign='center';g.textBaseline='top';let line='';const lines=[];t.split(' ').forEach(w=>{if(line&&g.measureText(line+' '+w).width>840){lines.push(line);line=w}else line+=(line?' ':'')+w});lines.push(line);lines.forEach((l,i)=>g.fillText(l,450,20+i*60))},.2);
 const ok=panel(.55,.24,330,144,g=>{g.fillStyle='#ffcf33';g.fillRect(0,0,330,144);g.fillStyle='#17104a';g.font='800 70px Unbounded,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('OK',165,76)},-.6);ok.ms=1500;ok.act=()=>{if(busy.sensor){busy=null;veil.visible=false}else transition()};
@@ -393,7 +393,8 @@ function frame(t){
   ray.setFromCamera(mid,cam);
   const hit=ray.intersectObjects(items,true)[0];let m=hit?hit.object:null;
   while(m&&!m.act)m=m.parent;
-  let dt=Math.min((t-(frame.last||t))/1000,.05);frame.last=t;if(busy)m=busy.note?(ray.intersectObjects(busy.btn||[ok])[0]||{}).object||null:null;else m=topHit()||m;
+  let dt=Math.min((t-(frame.last||t))/1000,.05);frame.last=t;if(HANDS[0].seen)m=null;
+  else if(busy)m=busy.note?(ray.intersectObjects(busy.btn||[ok])[0]||{}).object||null:null;else m=topHit()||m;
   updateVeil();if(busy)dt=0;
   menu.forEach(o=>{if(!o.act)return;if(!o.home)o.home=o.position.clone();const k=target===o?.78:1;o.position.x+=(o.home.x*k-o.position.x)*.12;o.position.z+=(o.home.z*k-o.position.z)*.12});
   if(game)zombies.forEach((z,i)=>{
@@ -598,13 +599,15 @@ try{sens=+(localStorage.getItem('dblvr-sens')??1)}catch(e){}
 const SENS=[['Inside voice',.04],['Normal voice',.09],['Outdoor voice',.18]];
 const meter=new THREE.Mesh(new THREE.PlaneGeometry(.3,.025),new THREE.MeshBasicMaterial({color:'#8dff9a',transparent:true,depthTest:false}));meter.position.set(0,-.42,-1);meter.renderOrder=11;meter.visible=false;cam.add(meter);
 async function micStart(){
+  voiceStop();
   try{if(navigator.audioSession)navigator.audioSession.type='play-and-record';
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
     if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume();an=audio.createAnalyser();an.fftSize=1024;samples=new Float32Array(1024);audio.createMediaStreamSource(micStream).connect(an);micOn=true}
   catch(e){micOn=false;transition('mic');busy.sensor=true}
   if(opts)paintModes();
 }
-function micStop(){if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=an=null;micOn=false;meter.visible=false;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+let clap=false,clapWait=0,wasLoud=false;
+function micStop(){clap=false;if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=an=null;micOn=false;meter.visible=false;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 function level1(){if(!an)return 0;an.getFloatTimeDomainData(samples);let v=0;for(const x of samples)v+=x*x;return Math.sqrt(v/samples.length)}
 const dragon=new THREE.Group();dragon.visible=false;scene.add(dragon);let torches=[],flame=0;
 function makeLair(){
@@ -634,6 +637,7 @@ function updateMic(dt){
   const inGame=!!(game||mini)&&!busy;meter.visible=micOn&&inGame;if(!micOn)return;
   const v=level1(),need=floor+SENS[sens][1];if(v<need)floor+=(Math.min(v,.15)-floor)*Math.min(1,dt*.8);
   meter.scale.x=Math.max(.03,Math.min(1,(v-floor)/SENS[sens][1]));meter.material.color.set(cool>0&&mini!=='dragon'?'#777777':v>need?'#ffcf33':'#8dff9a');cool-=dt;
+  if(clap){clapWait-=dt;const loud=v>need;if(loud&&!wasLoud&&clapWait<=0&&!busy&&((game&&walkMode)||mini==='duck'||mini==='candy')){walking=!walking;clapWait=1;beep(walking?700:350,.2);(game?board:hud).draw(walking?'Walking':'Stopped','Make a sound to '+(walking?'stop':'walk'))}wasLoud=loud||clapWait>.6;return}
   if(!inGame||v<need)return;if(mini==='dragon')flame=.25;else if(cool<=0)shout();
 }
 addEventListener('pointerdown',()=>{if(mini==='dragon'&&mode!=='vr')holding=true});addEventListener('pointerup',()=>holding=false);
@@ -654,14 +658,27 @@ function makeHand(color){
 }
 const HANDS=[makeHand('#35c3ff'),makeHand('#ff8fb5')];
 function drawHand(dt){
-  const k=Math.min(1,dt*14);
-  HANDS.forEach(h=>{if(!h.group.visible)return;h.joints.forEach((m,i)=>m.position.lerp(h.aim[i],k));
-    h.bones.forEach((m,i)=>{const a=h.joints[BONES[i][0]].position,b=h.joints[BONES[i][1]].position;dir.subVectors(b,a);const len=dir.length();m.position.addVectors(a,b).multiplyScalar(.5);m.scale.y=Math.max(.001,len);if(len)m.quaternion.setFromUnitVectors(UP,dir.divideScalar(len))});
-    const p=h.palm.geometry.attributes.position;PALM.forEach((j,i)=>{const v=h.joints[j].position;p.setXYZ(i,v.x,v.y,v.z)});p.needsUpdate=true;h.palm.geometry.computeVertexNormals();
-    // sit at the same depth as whatever the hand is touching, without changing its size on screen
-    const touch=h.held||h.near,want=touch?Math.max(1,touch.position.distanceTo(cam.position)-touch.r*.5):1;h.group.scale.setScalar(h.group.scale.x+(want-h.group.scale.x)*Math.min(1,dt*10))});
+  const h=HANDS[0];if(!h.seen){if(h.beam)h.beam.visible=h.dot.visible=h.load.visible=false;return}
+  if(!h.beam){const mat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,depthTest:false,side:THREE.DoubleSide});
+    h.beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:.6,depthTest:false}));
+    h.dot=new THREE.Mesh(new THREE.RingGeometry(.012,.018,32),mat('#fff'));h.load=new THREE.Mesh(new THREE.RingGeometry(.026,.038,64),mat('#2ee6ff'));h.beam.frustumCulled=false;h.beam.renderOrder=28;h.dot.renderOrder=32;h.load.renderOrder=32;scene.add(h.beam,h.dot,h.load)}
+  const k=Math.min(1,dt*14);h.tip.x+=(h.pts[8][0]-h.tip.x)*k;h.tip.y+=(h.pts[8][1]-h.tip.y)*k;
+  cam.updateMatrixWorld();ray.setFromCamera(h.tip,cam);
+  let m=null,point=null;
+  if(h.held&&!busy){ray.ray.at(h.reach,h.goal);point=h.goal}
+  else{let list=busy?(busy.note?busy.btn||[ok]:[]):items.concat(pauseBtn,shopBtn).filter(o=>o.visible);
+    if(!busy&&mini==='sand')list=list.concat(mg.children.filter(o=>o.r&&!o.held));
+    const hit=ray.intersectObjects(list,true)[0];
+    if(hit){m=hit.object;point=hit.point;while(m&&!list.includes(m))m=m.parent}
+    else{let best=.09;const v=new THREE.Vector3();list.forEach(o=>{const a=ray.ray.direction.angleTo(o.getWorldPosition(v).sub(ray.ray.origin));if(a<best){best=a;m=o;point=o.getWorldPosition(new THREE.Vector3())}})}}
+  if(m!==h.target){h.target=m;h.dwell=0;h.done=false}
+  if(m&&!h.done){h.dwell+=dt;if(h.dwell>=1){h.done=true;buzz(20);beep(1100,.08,.3);
+      if(m.r){h.held=m;m.held=true;m.v.set(0,0,0);h.reach=m.position.distanceTo(cam.position);h.goal=m.position.clone();m.material.emissive.set('#777777')}else if(m.act)m.act()}}
+  if(!point)point=ray.ray.at(4,new THREE.Vector3());
+  const from=new THREE.Vector3((h.base[0]*.5+h.tip.x*.5),h.base[1]*.5+h.tip.y*.5-.15,.5).unproject(cam).sub(cam.position).normalize().multiplyScalar(.8).add(cam.position);
+  h.beam.geometry.setFromPoints([from,point]);[h.dot,h.load].forEach(o=>{o.position.copy(point);o.lookAt(cam.position);o.scale.setScalar(point.distanceTo(cam.position)*.7)});
+  h.load.geometry.setDrawRange(0,m&&!h.done?Math.floor(Math.min(1,h.dwell)*64)*6:0);h.beam.visible=h.dot.visible=h.load.visible=true;
 }
-const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 let worker=null,waiting=false;
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 function startWorker(){return new Promise((res,rej)=>{
@@ -679,7 +696,7 @@ async function handStart(){
   catch(e){handStop();handState='Failed';transition('hand');busy.sensor=true}
   paintModes();
 }
-function lose(h){unpress(h);if(h.near&&!h.near.held)h.near.material.emissive.set(0);h.near=null;h.closed=false;h.group.visible=false;h.pts=[];h.pinched=false;release(h)}
+function lose(h){h.seen=false;h.target=null;h.lostAt=0;unpress(h);if(h.near&&!h.near.held)h.near.material.emissive.set(0);h.near=null;h.closed=false;h.group.visible=false;h.pts=[];h.pinched=false;release(h)}
 function handStop(){ren.setPixelRatio(Math.min(devicePixelRatio,2));fit();if(handStream)handStream.getTracks().forEach(t=>t.stop());handStream=null;handState='Off';HANDS.forEach(lose)}
 function updateHand(t){
   if(handState!=='On'||t-handAt<(worker?33:Math.max(66,handCost*3)))return;
@@ -691,7 +708,7 @@ function useHands(all,t){
   const found=all.slice(0,2),slot=[null,null],dist=(h,lm)=>h.group.visible?Math.hypot(lm[0].x-h.at[0],lm[0].y-h.at[1]):1;
   if(found.length===2){const straight=dist(HANDS[0],found[0])+dist(HANDS[1],found[1])<=dist(HANDS[0],found[1])+dist(HANDS[1],found[0]);slot[0]=found[straight?0:1];slot[1]=found[straight?1:0]}
   else if(found.length)slot[dist(HANDS[0],found[0])<=dist(HANDS[1],found[0])?0:1]=found[0];
-  HANDS.forEach((h,i)=>slot[i]?trackHand(h,slot[i],t):lose(h));
+  HANDS.forEach((h,i)=>{if(slot[i])trackHand(h,slot[i],t);else if(h.seen){if(!h.lostAt)h.lostAt=t;else if(t-h.lostAt>350)lose(h)}});
 }
 function unpress(h){if(h.btn){h.btn.material.color.setScalar(1);h.btn=null}h.press=0;if(h.beam)h.beam.visible=h.dot.visible=false}
 function pressUI(h){
@@ -711,23 +728,11 @@ function pressUI(h){
   if(p<.3)h.fired=false;
 }
 function trackHand(h,lm,t){
-  const asp=(mode==='vr'?innerWidth/2:innerWidth)/innerHeight,th=Math.tan(cam.fov*Math.PI/360);
-  h.at=[lm[0].x,lm[0].y];h.pts=lm.map(q=>[(q.x-.5)*1.6,(.5-q.y)*1.6]);h.size=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y)||.1;
-  lm.forEach((q,i)=>{const d=Math.max(.6,Math.min(1.5,1+q.z*1.2||1));h.aim[i].set(h.pts[i][0]*th*asp*d,h.pts[i][1]*th*d,-d)});
-  if(!h.group.visible){h.joints.forEach((m,i)=>m.position.copy(h.aim[i]));h.group.visible=true}
-  const pinch=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y)<h.size*(h.pinched?.5:.32),mid=[(h.pts[4][0]+h.pts[8][0])/2,(h.pts[4][1]+h.pts[8][1])/2],started=pinch&&!h.pinched,ended=!pinch&&h.pinched;
-  h.pinched=pinch;h.skin.color.set(pinch?'#ffcf33':h.color);
-  pressUI(h);if(busy){if(started)choose(...h.pts[8]);return}
-  cam.updateMatrixWorld();
-  if(mini==='sand'){const far=i=>Math.hypot(lm[i].x-lm[0].x,lm[i].y-lm[0].y),fist=[8,12,16,20].filter(i=>far(i)<h.size*(h.closed?1.45:1.2)).length>=3,closed=pinch||fist,spot=fist&&!pinch?[h.pts[9][0],h.pts[9][1]]:mid,angle=Math.atan2((lm[0].y-lm[9].y),(lm[9].x-lm[0].x));
-    const shut=closed&&!h.closed;h.closed=closed;if(shut&&!grab(h,...spot))choose(...h.pts[8]);if(!closed)release(h);
-    if(h.held){haul(h,...spot);h.held.rotation.z+=Math.atan2(Math.sin(angle-h.angle),Math.cos(angle-h.angle))}h.angle=angle;
-    const near=h.held?null:pickShape(...spot);if(h.near!==near){if(h.near&&!h.near.held)h.near.material.emissive.set(0);h.near=near;if(near)near.material.emissive.set('#444444')}return}
-  if(started){if(mini==='stack')drop();else choose(...h.pts[8])}
-  if(mini==='dragon'&&pinch)flame=.25;
-  if(mini==='beat')mg.children.forEach(g=>{if(!g.note||g.position.z<-3.5)return;const q=g.position.clone().project(cam);if(h.pts.some(p=>Math.hypot((p[0]-q.x)*asp,p[1]-q.y)<.22))g.handHit=true});
-  else if(t-touchAt>450){ray.setFromCamera(new THREE.Vector2(...h.pts[8]),cam);let m=(ray.intersectObjects(items.filter(o=>o.visible),true)[0]||{}).object;while(m&&!m.act)m=m.parent;
-    if(m&&(m.critter||m.gem||zombies.includes(m))){touchAt=t;m.act()}}
+  h.pts=lm.map(q=>[(q.x-.5)*1.6,(.5-q.y)*1.6]);h.at=[lm[0].x,lm[0].y];h.base=h.pts[5];h.lostAt=0;
+  if(!h.seen){h.seen=true;h.tip=new THREE.Vector2(...h.pts[8]);h.target=null;if(!busy&&mini==='stack')drop()}
+  if(busy)return;
+  if(mini==='dragon')flame=.25;
+  if(mini==='beat'){const asp=(mode==='vr'?innerWidth/2:innerWidth)/innerHeight;cam.updateMatrixWorld();mg.children.forEach(g=>{if(!g.note||g.position.z<-3.5)return;const q=g.position.clone().project(cam);if(Math.hypot((h.pts[8][0]-q.x)*asp,h.pts[8][1]-q.y)<.25)g.handHit=true})}
 }
 // sandbox physics
 const lab=new THREE.Group();lab.visible=false;scene.add(lab);let spawner=null;
@@ -754,6 +759,17 @@ function updateSand(dt){
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j],n=b.position.clone().sub(a.position),d=n.length(),min=a.r+b.r;if(d>=min||!d)continue;n.divideScalar(d);
     const push=min-d,wa=a.held?0:b.held?1:.5;a.position.addScaledVector(n,-push*wa);b.position.addScaledVector(n,push*(1-wa));
     const rel=b.v.clone().sub(a.v).dot(n);if(rel<0){const k=rel*.8;if(!a.held)a.v.addScaledVector(n,k);if(!b.held)b.v.addScaledVector(n,-k)}}
+}
+let voice=false,rec=null;
+function voiceStop(){voice=false;if(rec){rec.onend=null;try{rec.abort()}catch(e){}rec=null}}
+function voiceStart(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition,fail=()=>{voiceStop();paintModes();transition('voice');busy.sensor=true};
+  if(!R)return fail();micStop();voice=true;rec=new R();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const words=e.results[i][0].transcript.toLowerCase().match(/\b(go|stop)\b/g);if(!words||busy||!((game&&walkMode)||mini==='duck'||mini==='candy'))continue;
+    const want=words[words.length-1]==='go';if(want!==walking){walking=want;beep(want?700:350,.2);(game?board:hud).draw(want?'Walking':'Stopped','Say '+(want?'Stop':'Go'))}}};
+  rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')fail()};
+  rec.onend=()=>{if(voice)setTimeout(()=>{if(voice&&rec)try{rec.start()}catch(e){}},300)};
+  try{rec.start()}catch(e){fail()}
 }
 function startMini(kind){
   transition(kind==='duck'||kind==='candy'?'walk':kind);mini=kind;points=0;lives=3;clock=0;menu.forEach(m=>m.visible=false);items.length=0;grid.visible=false;balls.forEach(b=>b.visible=false);['l','r'].forEach(id=>$(id).style.display='none');
