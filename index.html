@@ -679,6 +679,7 @@ function drawHand(dt){
   h.beam.geometry.setFromPoints([from,point]);[h.dot,h.load].forEach(o=>{o.position.copy(point);o.lookAt(cam.position);o.scale.setScalar(point.distanceTo(cam.position)*.7)});
   h.load.geometry.setDrawRange(0,m&&!h.done?Math.floor(Math.min(1,h.dwell)*64)*6:0);h.beam.visible=h.dot.visible=h.load.visible=true;
 }
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 let worker=null,waiting=false;
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 function startWorker(){return new Promise((res,rej)=>{
